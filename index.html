@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grab-Style Job Tracker</title>
+    <style>
+        :root {
+            --grab-green: #00b14f;
+            --grab-dark: #004a10;
+            --danger: #eb1933;
+            --warning: #ff8c00;
+            --bg: #f7f9fa;
+            --white: #ffffff;
+            --text-main: #1c1c1c;
+            --text-sub: #676767;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 0;
+            color: var(--text-main);
+        }
+
+        /* Header Grab Style */
+        .header {
+            background-color: var(--grab-green);
+            padding: 40px 20px 80px 20px;
+            color: white;
+            text-align: center;
+        }
+
+        .header h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.5px; }
+
+        /* Main Container */
+        .main-content {
+            margin-top: -50px;
+            padding: 0 15px 30px 15px;
+        }
+
+        /* Floating Cards */
+        .card {
+            background: var(--white);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            border: 1px solid rgba(0,0,0,0.02);
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: var(--text-sub);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            box-sizing: border-box;
+            background: #fafafa;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            border-color: var(--grab-green);
+            background: #fff;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 177, 79, 0.1);
+        }
+
+        /* Result Section */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .stat-label { font-size: 0.75rem; color: var(--text-sub); margin-bottom: 4px; }
+        .stat-value { font-size: 1.4rem; font-weight: 800; color: var(--grab-dark); }
+
+        /* Recovery Highlight Card */
+        .recovery-card {
+            background: linear-gradient(135deg, var(--grab-green), var(--grab-dark));
+            color: white;
+            text-align: center;
+            display: none; /* Show only if above target */
+        }
+
+        .recovery-card.active { display: block; }
+
+        .recovery-value {
+            font-size: 2.5rem;
+            font-weight: 900;
+            display: block;
+            margin: 10px 0;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .badge-danger { background: var(--danger); color: white; }
+        .badge-success { background: var(--grab-green); color: white; }
+
+        .footer-note {
+            font-size: 0.8rem;
+            color: var(--text-sub);
+            text-align: center;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Job Performance</h1>
+</div>
+
+<div class="main-content">
+    <div class="card">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div class="input-group">
+                <label>Job Selesai</label>
+                <input type="number" id="jobComplete" placeholder="0" oninput="calculate()">
+            </div>
+            <div class="input-group">
+                <label>% Cancel</label>
+                <input type="number" step="0.1" id="cancelPercent" placeholder="0.0" oninput="calculate()">
+            </div>
+        </div>
+        <div class="input-group" style="margin-top: 15px;">
+            <label>Target % Cancel (Max)</label>
+            <input type="number" step="0.1" id="targetPercent" value="4.0" oninput="calculate()">
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">Total Job Masuk</div>
+                <div id="totalRecieved" class="stat-value">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Job Batal</div>
+                <div id="totalCancel" class="stat-value" style="color: var(--danger);">0</div>
+            </div>
+        </div>
+        <center>
+            <div id="statusBadge" class="status-badge">Sila masukkan data</div>
+        </center>
+    </div>
+
+    <div id="recoveryCard" class="card recovery-card">
+        <span style="font-size: 0.9rem; opacity: 0.9;">Perlu selesaikan (tanpa batal) untuk capai target:</span>
+        <span id="extraJobs" class="recovery-value">0</span>
+        <span style="font-size: 0.8rem;">JOB LAGI</span>
+    </div>
+
+    <div class="footer-note">
+        Kiraan adalah anggaran berdasarkan peratusan semasa.
+    </div>
+</div>
+
+<script>
+    function calculate() {
+        const complete = parseFloat(document.getElementById('jobComplete').value) || 0;
+        const cancelRate = parseFloat(document.getElementById('cancelPercent').value) || 0;
+        const target = parseFloat(document.getElementById('targetPercent').value) || 0;
+
+        const badge = document.getElementById('statusBadge');
+        const recoveryCard = document.getElementById('recoveryCard');
+
+        if (complete > 0) {
+            // 1. Kira Total Job & Cancelled Job
+            const total = complete / (1 - (cancelRate / 100));
+            const cancelled = total - complete;
+
+            document.getElementById('totalRecieved').innerText = Math.round(total);
+            document.getElementById('totalCancel').innerText = Math.round(cancelled);
+
+            // 2. Kira status badge
+            if (cancelRate > target) {
+                badge.innerText = "MELEPASI TARGET";
+                badge.className = "status-badge badge-danger";
+                
+                // 3. Kira Recovery: Berapa banyak lagi Job Complete diperlukan supaya cancelled/total_baru = target
+                // Formula: cancelled / (complete + extra + cancelled) = target/100
+                // extra = (cancelled * 100 / target) - cancelled - complete
+                const extraNeeded = (cancelled * 100 / target) - cancelled - complete;
+                
+                document.getElementById('extraJobs').innerText = Math.max(0, Math.ceil(extraNeeded));
+                recoveryCard.classList.add('active');
+            } else {
+                badge.innerText = "PRESTASI CEMERLANG";
+                badge.className = "status-badge badge-success";
+                recoveryCard.classList.remove('active');
+            }
+        } else {
+            document.getElementById('totalRecieved').innerText = '0';
+            document.getElementById('totalCancel').innerText = '0';
+            badge.innerText = "Sila masukkan data";
+            badge.className = "status-badge";
+            recoveryCard.classList.remove('active');
+        }
+    }
+</script>
+
+</body>
+</html>
